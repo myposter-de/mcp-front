@@ -144,6 +144,8 @@ type UserAuthentication struct {
 	Instructions string `json:"instructions,omitempty"`
 	HelpURL      string `json:"helpUrl,omitempty"`
 	Validation   string `json:"validation,omitempty"`
+	// BasicAuth splits the token into two inputs; the stored token is base64(username:password).
+	BasicAuth *BasicAuthInput `json:"basicAuth,omitempty"`
 
 	// Common
 	TokenFormat string `json:"tokenFormat,omitempty"`
@@ -152,6 +154,12 @@ type UserAuthentication struct {
 	ClientID        Secret         `json:"-"`
 	ClientSecret    Secret         `json:"-"`
 	ValidationRegex *regexp.Regexp `json:"-"`
+}
+
+// BasicAuthInput labels the two inputs of a basic-auth style manual token
+type BasicAuthInput struct {
+	UsernameLabel string `json:"usernameLabel"`
+	PasswordLabel string `json:"passwordLabel"`
 }
 
 // MCPClientConfig represents the configuration for an MCP client after parsing.

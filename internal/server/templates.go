@@ -3,6 +3,8 @@ package server
 import (
 	_ "embed"
 	"html/template"
+
+	"github.com/stainless-api/mcp-front/internal/config"
 )
 
 //go:embed templates/tokens.html
@@ -37,6 +39,7 @@ type ServiceTokenData struct {
 	IsOAuthConnected bool   // Whether the user has connected OAuth for this service
 	IsExpired        bool   // Whether the OAuth token has expired without a refresh token
 	ConnectURL       string // Pre-generated OAuth connect URL
+	BasicAuth        *config.BasicAuthInput
 }
 
 // ServicesPageData represents the data for the service selection page
