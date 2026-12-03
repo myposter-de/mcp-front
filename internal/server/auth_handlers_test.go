@@ -858,6 +858,7 @@ func TestServiceSelectionShowsOnlyRequestedService(t *testing.T) {
 	}
 
 	langfuse := render("langfuse")
+	assert.Contains(t, langfuse, `aria-disabled="true"`, "continue must be disabled while the key is missing")
 	assert.Contains(t, langfuse, "Langfuse API Key")
 	assert.Contains(t, langfuse, "Add API key")
 	assert.NotContains(t, langfuse, "Google Tag Manager")

@@ -86,6 +86,11 @@
             background: #0052cc;
         }
 
+        .btn-primary.disabled {
+            background: #9bbbe0;
+            cursor: not-allowed;
+        }
+
         .btn-secondary {
             background: #6c757d;
             color: white;
@@ -190,7 +195,12 @@
                 <a href="/my/tokens" target="_blank" style="color: #0366d6;">token management page</a>.
             </p>
             <a href="/oauth/complete?state={{.State}}" class="btn btn-secondary">Skip for now</a>
+            {{if .AllConnected}}
             <a href="/oauth/complete?state={{.State}}" class="btn btn-primary">Continue to Claude</a>
+            {{else}}
+            <span class="btn btn-primary disabled" aria-disabled="true" title="Connect your account first">Continue to Claude</span>
+            <script>window.addEventListener('focus', () => location.reload());</script>
+            {{end}}
         </div>
     </div>
 </body>
