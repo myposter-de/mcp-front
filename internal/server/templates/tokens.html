@@ -102,7 +102,7 @@
             margin-top: 15px;
         }
         
-        input[type="password"] {
+        input[type="password"], input[type="text"] {
             flex: 1;
             padding: 10px;
             border: 1px solid #ddd;
@@ -110,7 +110,7 @@
             font-size: 14px;
         }
         
-        input[type="password"]:focus {
+        input[type="password"]:focus, input[type="text"]:focus {
             outline: none;
             border-color: #1976d2;
         }
@@ -262,11 +262,16 @@
                 <form method="POST" action="/my/tokens/set">
                     <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
                     <input type="hidden" name="service" value="{{.Name}}">
+                    {{if .BasicAuth}}
+                    <input type="text" name="username" placeholder="{{.BasicAuth.UsernameLabel}}" autocomplete="off" required>
+                    <input type="password" name="password" placeholder="{{.BasicAuth.PasswordLabel}}" autocomplete="off" required>
+                    {{else}}
                     <input type="password" 
                            name="token" 
                            placeholder="{{if .HasToken}}Enter new token to update{{else}}Enter your {{.DisplayName}} token{{end}}"
                            {{if .TokenFormat}}pattern="{{.TokenFormat}}" title="Token must match pattern: {{.TokenFormat}}"{{end}}
                            required>
+                    {{end}}
                     <button type="submit" class="primary">
                         {{if .HasToken}}Update Token{{else}}Save Token{{end}}
                     </button>

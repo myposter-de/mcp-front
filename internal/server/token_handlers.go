@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"strings"
@@ -96,6 +97,7 @@ func (h *TokenHandlers) ListTokensHandler(w http.ResponseWriter, r *http.Request
 						service.Instructions = serverConfig.UserAuthentication.Instructions
 					}
 					service.HelpURL = serverConfig.UserAuthentication.HelpURL
+					service.BasicAuth = serverConfig.UserAuthentication.BasicAuth
 
 					// Check if manual token exists
 					_, err := h.tokenStore.GetUserToken(r.Context(), userEmail, name)
@@ -189,6 +191,15 @@ func (h *TokenHandlers) SetTokenHandler(w http.ResponseWriter, r *http.Request) 
 	}
 
 	token := strings.TrimSpace(r.FormValue("token"))
+	if serviceConfig.UserAuthentication != nil && serviceConfig.UserAuthentication.BasicAuth != nil {
+		username := strings.TrimSpace(r.FormValue("username"))
+		password := strings.TrimSpace(r.FormValue("password"))
+		if username == "" || password == "" {
+			redirectWithMessage(w, r, "Both keys are required", "error")
+			return
+		}
+		token = base64.StdEncoding.EncodeToString([]byte(username + ":" + password))
+	}
 	if token == "" {
 		redirectWithMessage(w, r, "Token cannot be empty", "error")
 		return

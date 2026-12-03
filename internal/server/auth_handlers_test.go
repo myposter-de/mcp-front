@@ -866,3 +866,28 @@ func TestServiceSelectionShowsOnlyRequestedService(t *testing.T) {
 	assert.Contains(t, gtm, "Google Tag Manager")
 	assert.NotContains(t, gtm, "Langfuse")
 }
+
+func TestSetTokenBasicAuthEncodesKeys(t *testing.T) {
+	store := storage.NewMemoryStorage()
+	key := []byte(strings.Repeat("b", 32))
+	servers := map[string]*config.MCPClientConfig{
+		"langfuse": {RequiresUserToken: true, UserAuthentication: &config.UserAuthentication{
+			Type:      config.UserAuthTypeManual,
+			BasicAuth: &config.BasicAuthInput{UsernameLabel: "Public key", PasswordLabel: "Secret key"},
+		}},
+	}
+	handlers := NewTokenHandlers(store, servers, nil, key)
+	csrf := crypto.NewCSRFProtection(key, time.Minute)
+	csrfToken, err := csrf.Generate()
+	require.NoError(t, err)
+
+	form := url.Values{"csrf_token": {csrfToken}, "service": {"langfuse"}, "username": {" pk-lf-1 "}, "password": {"sk-lf-2"}}
+	ctx := context.WithValue(context.Background(), oauth.GetUserContextKey(), "user@example.com")
+	req := httptest.NewRequest(http.MethodPost, "/my/tokens/set", strings.NewReader(form.Encode())).WithContext(ctx)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	handlers.SetTokenHandler(httptest.NewRecorder(), req)
+
+	stored, err := store.GetUserToken(context.Background(), "user@example.com", "langfuse")
+	require.NoError(t, err)
+	assert.Equal(t, base64.StdEncoding.EncodeToString([]byte("pk-lf-1:sk-lf-2")), stored.Value)
+}
