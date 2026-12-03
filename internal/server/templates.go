@@ -44,11 +44,12 @@ type ServiceTokenData struct {
 
 // ServicesPageData represents the data for the service selection page
 type ServicesPageData struct {
-	Services    []ServiceSelectionData
-	State       string
-	ReturnURL   string
-	Message     string
-	MessageType string // "success" or "error"
+	Services     []ServiceSelectionData
+	AllConnected bool
+	State        string
+	ReturnURL    string
+	Message      string
+	MessageType  string // "success" or "error"
 }
 
 // ServiceSelectionData represents a single service in the selection page

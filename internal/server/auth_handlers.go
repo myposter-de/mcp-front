@@ -779,12 +779,20 @@ func (h *AuthHandlers) ServiceSelectionHandler(w http.ResponseWriter, r *http.Re
 		messageType = "error"
 	}
 
+	allConnected := true
+	for _, s := range services {
+		if s.Status != "connected" {
+			allConnected = false
+		}
+	}
+
 	pageData := ServicesPageData{
-		Services:    services,
-		State:       signedState, // html/template escapes it in the href
-		ReturnURL:   url.QueryEscape(returnURL),
-		Message:     message,
-		MessageType: messageType,
+		Services:     services,
+		AllConnected: allConnected,
+		State:        signedState, // html/template escapes it in the href
+		ReturnURL:    url.QueryEscape(returnURL),
+		Message:      message,
+		MessageType:  messageType,
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
