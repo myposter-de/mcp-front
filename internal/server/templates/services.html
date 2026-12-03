@@ -103,6 +103,17 @@
             font-weight: 500;
         }
         
+        .hint {
+            color: #586069;
+            font-size: 13px;
+            margin-top: 4px;
+            display: block;
+        }
+
+        .service-item > div {
+            margin-right: 16px;
+        }
+
         .error {
             color: #d73a49;
             font-size: 14px;
@@ -136,8 +147,8 @@
 </head>
 <body>
     <div class="container">
-        <h1>Optional Service Connections</h1>
-        <p class="subtitle">Some MCP servers require additional authentication. You can connect them now or later.</p>
+        <h1>Connect your account</h1>
+        <p class="subtitle">This MCP server needs your own credentials. Tools won't work until they are connected.</p>
 
         {{if .Message}}
         <div class="message message-{{.MessageType}}">{{.Message}}</div>
@@ -149,6 +160,13 @@
                 {{if eq .Status "connected"}}
                     <span class="service-name">{{.DisplayName}}</span>
                     <span class="connected">✓ Connected</span>
+                {{else if eq .Status "needs_key"}}
+                    <div>
+                        <span class="service-name">{{.DisplayName}}</span>
+                        {{if .Instructions}}<div class="hint">{{.Instructions}}</div>{{end}}
+                        {{if .HelpURL}}<a href="{{.HelpURL}}" target="_blank" rel="noopener" class="hint">Docs</a>{{end}}
+                    </div>
+                    <a href="/my/tokens" target="_blank" class="btn btn-connect">Add API key</a>
                 {{else if eq .Status "expired"}}
                     <span class="service-name">{{.DisplayName}}</span>
                     <a href="{{.ConnectURL}}" class="btn btn-connect">Reconnect</a>
@@ -168,7 +186,7 @@
         
         <div class="actions">
             <p style="margin-bottom: 16px; color: #586069; font-size: 14px;">
-                You can connect to additional services later by visiting your
+                After adding a key, come back here and continue. You can manage credentials anytime on your
                 <a href="/my/tokens" target="_blank" style="color: #0366d6;">token management page</a>.
             </p>
             <a href="/oauth/complete?state={{.State}}" class="btn btn-secondary">Skip for now</a>

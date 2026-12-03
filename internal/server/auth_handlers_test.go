@@ -820,3 +820,49 @@ func TestValidateAccess(t *testing.T) {
 		})
 	}
 }
+
+func TestServiceSelectionShowsOnlyRequestedService(t *testing.T) {
+	oauthConfig := config.OAuthAuthConfig{
+		Issuer:        "https://test.example.com",
+		JWTSecret:     config.Secret(strings.Repeat("a", 32)),
+		EncryptionKey: config.Secret(strings.Repeat("b", 32)),
+		TokenTTL:      time.Hour,
+	}
+	jwtSecret, err := oauth.GenerateJWTSecret(string(oauthConfig.JWTSecret))
+	require.NoError(t, err)
+	authServer, err := oauth.NewAuthorizationServer(oauth.AuthorizationServerConfig{
+		JWTSecret: jwtSecret, Issuer: oauthConfig.Issuer, AccessTokenTTL: time.Hour,
+	})
+	require.NoError(t, err)
+	sessionEncryptor, err := oauth.NewSessionEncryptor([]byte(oauthConfig.EncryptionKey))
+	require.NoError(t, err)
+
+	servers := map[string]*config.MCPClientConfig{
+		"gtm": {RequiresUserToken: true, UserAuthentication: &config.UserAuthentication{
+			Type: config.UserAuthTypeOAuth, DisplayName: "Google Tag Manager"}},
+		"langfuse": {RequiresUserToken: true, UserAuthentication: &config.UserAuthentication{
+			Type: config.UserAuthTypeManual, DisplayName: "Langfuse API Key"}},
+	}
+	handlers := NewAuthHandlers(authServer, oauthConfig, &mockIDPProvider{},
+		storage.NewMemoryStorage(), sessionEncryptor, servers, nil)
+
+	render := func(service string) string {
+		signed, err := handlers.signUpstreamOAuthState(&oauth.AuthorizeParams{
+			Audience: []string{"https://test.example.com/" + service},
+		}, idp.Identity{Email: "user@example.com"})
+		require.NoError(t, err)
+		rec := httptest.NewRecorder()
+		handlers.ServiceSelectionHandler(rec, httptest.NewRequest(http.MethodGet, "/oauth/services?state="+url.QueryEscape(signed), nil))
+		require.Equal(t, http.StatusOK, rec.Code)
+		return rec.Body.String()
+	}
+
+	langfuse := render("langfuse")
+	assert.Contains(t, langfuse, "Langfuse API Key")
+	assert.Contains(t, langfuse, "Add API key")
+	assert.NotContains(t, langfuse, "Google Tag Manager")
+
+	gtm := render("gtm")
+	assert.Contains(t, gtm, "Google Tag Manager")
+	assert.NotContains(t, gtm, "Langfuse")
+}

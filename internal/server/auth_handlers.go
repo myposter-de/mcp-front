@@ -390,10 +390,15 @@ func (h *AuthHandlers) handleBrowserCallback(w http.ResponseWriter, r *http.Requ
 
 func (h *AuthHandlers) handleOAuthClientCallback(ctx context.Context, w http.ResponseWriter, r *http.Request, params *oauth.AuthorizeParams, identity *idp.Identity) {
 	needsServiceAuth := false
-	for _, serverConfig := range h.mcpServers {
-		if serverConfig.RequiresUserToken &&
-			serverConfig.UserAuthentication != nil &&
-			serverConfig.UserAuthentication.Type == config.UserAuthTypeOAuth {
+	for name, serverConfig := range h.mcpServers {
+		if !h.isRequestedService(name, params.Audience) || !needsUserAuth(serverConfig) {
+			continue
+		}
+		if serverConfig.UserAuthentication.Type == config.UserAuthTypeOAuth {
+			needsServiceAuth = true
+			break
+		}
+		if token, _ := h.storage.GetUserToken(ctx, identity.Email, name); token == nil {
 			needsServiceAuth = true
 			break
 		}
@@ -661,6 +666,28 @@ func hasOverlap(a, b []string) bool {
 	return false
 }
 
+func needsUserAuth(c *config.MCPClientConfig) bool {
+	return c.RequiresUserToken && c.UserAuthentication != nil &&
+		(c.UserAuthentication.Type == config.UserAuthTypeOAuth || c.UserAuthentication.Type == config.UserAuthTypeManual)
+}
+
+func serviceDisplayName(name string, c *config.MCPClientConfig) string {
+	if c.UserAuthentication.DisplayName != "" {
+		return c.UserAuthentication.DisplayName
+	}
+	return name
+}
+
+// isRequestedService reports whether the authorize request's resource
+// indicators target this service. A bare-issuer audience targets all of them.
+func (h *AuthHandlers) isRequestedService(name string, audience []string) bool {
+	if slices.Contains(audience, h.authConfig.Issuer) {
+		return true
+	}
+	resource, err := oauth.BuildResourceURI(h.authConfig.Issuer, name)
+	return err == nil && slices.Contains(audience, resource)
+}
+
 func (h *AuthHandlers) ServiceSelectionHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		jsonwriter.WriteError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed")
@@ -686,10 +713,25 @@ func (h *AuthHandlers) ServiceSelectionHandler(w http.ResponseWriter, r *http.Re
 
 	var services []ServiceSelectionData
 	for name, serverConfig := range h.mcpServers {
-		if serverConfig.RequiresUserToken &&
-			serverConfig.UserAuthentication != nil &&
-			serverConfig.UserAuthentication.Type == config.UserAuthTypeOAuth {
-
+		if !h.isRequestedService(name, upstreamOAuthState.Params.Audience) || !needsUserAuth(serverConfig) {
+			continue
+		}
+		if serverConfig.UserAuthentication.Type == config.UserAuthTypeManual {
+			token, _ := h.storage.GetUserToken(r.Context(), userEmail, name)
+			status := "needs_key"
+			if token != nil {
+				status = "connected"
+			}
+			services = append(services, ServiceSelectionData{
+				Name:         name,
+				DisplayName:  serviceDisplayName(name, serverConfig),
+				Status:       status,
+				Instructions: serverConfig.UserAuthentication.Instructions,
+				HelpURL:      serverConfig.UserAuthentication.HelpURL,
+			})
+			continue
+		}
+		{
 			token, _ := h.storage.GetUserToken(r.Context(), userEmail, name)
 			status := "not_connected"
 			if token != nil {
@@ -702,10 +744,7 @@ func (h *AuthHandlers) ServiceSelectionHandler(w http.ResponseWriter, r *http.Re
 				}
 			}
 
-			displayName := name
-			if serverConfig.UserAuthentication.DisplayName != "" {
-				displayName = serverConfig.UserAuthentication.DisplayName
-			}
+			displayName := serviceDisplayName(name, serverConfig)
 
 			errorMsg := ""
 			if r.URL.Query().Get("error") != "" && r.URL.Query().Get("service") == name {
