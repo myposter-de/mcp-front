@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -156,7 +157,17 @@ func (c *MCPClientConfig) UnmarshalJSON(data []byte) error {
 
 	// Parse headers if present
 	if len(raw.Headers) > 0 {
-		values, needsToken, err := ParseConfigValueMap(raw.Headers)
+		plain, files, err := splitFileHeaders(raw.Headers)
+		if err != nil {
+			return fmt.Errorf("parsing headers: %w", err)
+		}
+		if len(files) > 0 {
+			if c.ReexposeSSE {
+				return errors.New("$file headers are not supported with reexposeSSE (the file is read once per client, so rotation would break)")
+			}
+			c.FileHeaders = files
+		}
+		values, needsToken, err := ParseConfigValueMap(plain)
 		if err != nil {
 			return fmt.Errorf("parsing headers: %w", err)
 		}

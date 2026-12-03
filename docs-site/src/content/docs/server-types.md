@@ -65,6 +65,16 @@ For MCP servers that expose a Server-Sent Events endpoint. MCP Front connects to
 
 Headers and URL support `{"$env": "VAR"}` and `{"$userToken": "...{{token}}..."}` syntax.
 
+Headers (only) also support `{"$file": "/path", "prefix": "..."}`, which reads the file on every request, for credentials the platform rotates on disk, such as a projected Kubernetes service-account token:
+
+```json
+"headers": {
+  "Authorization": { "$file": "/var/run/secrets/tokens/bff-token", "prefix": "Bearer " }
+}
+```
+
+The file is read on every request, whitespace-trimmed and prefixed with the optional `prefix`. A missing, unreadable or empty file fails closed: the request gets a 502 and is never forwarded without the header. Logs name the header and path, never the value. `$file` works only in `headers`, and is rejected at load on backends with `reexposeSSE` and on backends referenced by an aggregate, because both keep long-lived connections that would not pick up rotation.
+
 ## Streamable HTTP servers
 
 For MCP servers using HTTP with streaming responses. Configuration is identical to SSE.

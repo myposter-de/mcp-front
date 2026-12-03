@@ -18,7 +18,7 @@ import (
 )
 
 type seenHeaders struct {
-	email, auth, cookie string
+	email, auth, cookie, backendToken string
 }
 
 func recordingBackend(t *testing.T) (*httptest.Server, func() []seenHeaders) {
@@ -31,6 +31,8 @@ func recordingBackend(t *testing.T) (*httptest.Server, func() []seenHeaders) {
 			email:  r.Header.Get("X-MCP-User-Email"),
 			auth:   r.Header.Get("Authorization"),
 			cookie: r.Header.Get("Cookie"),
+
+			backendToken: r.Header.Get("X-Backend-Token"),
 		})
 		mu.Unlock()
 		if r.Method == http.MethodGet {

@@ -386,16 +386,17 @@ func (h *MCPHandler) forwardMessageToBackend(ctx context.Context, w http.Respons
 		req.Header.Set("Content-Type", "application/json")
 	}
 
-	// Add configured headers (e.g., auth headers)
-	for k, v := range config.Headers {
-		req.Header.Set(k, v)
+	// Add configured headers (e.g., auth headers); a missing token file fails closed
+	headerNames, ok := applyBackendHeaders(w, req, config)
+	if !ok {
+		return
 	}
 
 	log.LogDebugWithFields("mcp", "Forwarding message to backend", map[string]any{
 		"server":     h.serverName,
 		"backendURL": backendURL,
 		"method":     r.Method,
-		"headers":    log.HeaderNames(config.Headers),
+		"headers":    headerNames,
 	})
 
 	client := &http.Client{
