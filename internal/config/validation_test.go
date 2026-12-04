@@ -802,6 +802,28 @@ func TestValidateFile_AggregateServer(t *testing.T) {
 			wantErrors: []string{"{{userEmail}} in env/headers is not supported on aggregate servers"},
 		},
 		{
+			name: "aggregate_rejects_file_header_backend",
+			config: `{
+				"version": "v0.0.1-DEV_EDITION",
+				"proxy": {
+					"baseURL": "http://localhost:8080",
+					"addr": ":8080"
+				},
+				"mcpServers": {
+					"bff": {
+						"transportType": "streamable-http",
+						"url": "http://bff/mcp",
+						"headers": {"Authorization": {"$file": "/var/run/token", "prefix": "Bearer "}}
+					},
+					"mcp": {
+						"type": "aggregate",
+						"servers": ["bff"]
+					}
+				}
+			}`,
+			wantErrors: []string{"aggregate 'mcp' cannot reference server 'bff'", "$file"},
+		},
+		{
 			name: "server_name_with_dot",
 			config: `{
 				"version": "v0.0.1-DEV_EDITION",

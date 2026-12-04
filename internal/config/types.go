@@ -197,11 +197,12 @@ type MCPClientConfig struct {
 	ArgsNeedToken []bool          `json:"-"`
 
 	// SSE or Streamable HTTP
-	URL              string            `json:"url,omitempty"`
-	URLNeedsToken    bool              `json:"-"` // Track if URL needs token substitution
-	Headers          map[string]string `json:"headers,omitempty"`
-	HeadersNeedToken map[string]bool   `json:"-"` // Track which headers need token substitution
-	Timeout          time.Duration     `json:"timeout,omitempty"`
+	URL              string                `json:"url,omitempty"`
+	URLNeedsToken    bool                  `json:"-"` // Track if URL needs token substitution
+	Headers          map[string]string     `json:"headers,omitempty"`
+	HeadersNeedToken map[string]bool       `json:"-"` // Track which headers need token substitution
+	FileHeaders      map[string]FileHeader `json:"-"` // Headers read from a file per request
+	Timeout          time.Duration         `json:"timeout,omitempty"`
 
 	// ReexposeSSE, when set on a remote (sse/streamable-http) backend, makes
 	// mcp-front connect to the backend as an MCP client and re-serve it through
@@ -373,6 +374,10 @@ func ParseConfigValue(raw json.RawMessage) (*RawConfigValue, error) {
 			}
 		}
 		return &RawConfigValue{value: value, needsUserToken: false}, nil
+	}
+
+	if _, ok := ref["$file"]; ok {
+		return nil, fmt.Errorf("$file is only supported in headers")
 	}
 
 	// Check for $userToken reference

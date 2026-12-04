@@ -71,6 +71,9 @@ func NewMCPClientWith(name string, conf *config.MCPClientConfig, createTransport
 
 // DefaultTransportCreator creates the appropriate MCP transport based on config
 func DefaultTransportCreator(conf *config.MCPClientConfig) (MCPClientInterface, error) {
+	if len(conf.FileHeaders) > 0 {
+		return nil, errors.New("$file headers are not supported on long-lived clients")
+	}
 	if conf.Command != "" || conf.TransportType == config.MCPClientTypeStdio {
 		if conf.Command == "" {
 			return nil, errors.New("command is required for stdio transport")

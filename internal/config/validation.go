@@ -553,6 +553,12 @@ func validateAggregateServerStructure(name string, srv map[string]any, allServer
 						Message: fmt.Sprintf("aggregate cannot reference server '%s': {{userEmail}} in env/headers is not supported on aggregate servers (shared tool cache, anonymous sessions)", ref),
 					})
 				}
+				if usesFileHeader(refSrv) {
+					result.Errors = append(result.Errors, ValidationError{
+						Path:    fmt.Sprintf("%s.servers[%d]", path, i),
+						Message: fmt.Sprintf("aggregate '%s' cannot reference server '%s': {\"$file\"} headers are not supported on aggregate servers (one long-lived connection per backend, so rotation would break)", name, ref),
+					})
+				}
 				if tt, ok := refSrv["transportType"].(string); ok && tt == "inline" {
 					result.Errors = append(result.Errors, ValidationError{
 						Path:    fmt.Sprintf("%s.servers[%d]", path, i),
@@ -970,6 +976,18 @@ func usesUserEmailTemplate(srv map[string]any) bool {
 		values, _ := srv[field].(map[string]any)
 		for _, v := range values {
 			if str, ok := v.(string); ok && strings.Contains(str, userEmailPlaceholder) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func usesFileHeader(srv map[string]any) bool {
+	headers, _ := srv["headers"].(map[string]any)
+	for _, v := range headers {
+		if reference, ok := v.(map[string]any); ok {
+			if _, isFile := reference["$file"]; isFile {
 				return true
 			}
 		}

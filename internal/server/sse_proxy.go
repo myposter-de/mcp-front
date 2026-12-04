@@ -31,9 +31,10 @@ func forwardSSEToBackend(ctx context.Context, w http.ResponseWriter, r *http.Req
 	// Copy relevant headers from original request, excluding hop-by-hop and sensitive headers
 	copyRequestHeaders(req.Header, r.Header)
 
-	// Add configured headers (e.g., auth headers)
-	for k, v := range config.Headers {
-		req.Header.Set(k, v)
+	// Add configured headers (e.g., auth headers); a missing token file fails closed
+	headerNames, ok := applyBackendHeaders(w, req, config)
+	if !ok {
+		return
 	}
 
 	// Ensure we accept SSE
@@ -42,7 +43,7 @@ func forwardSSEToBackend(ctx context.Context, w http.ResponseWriter, r *http.Req
 	log.LogDebugWithFields("sse_proxy", "Forwarding SSE request to backend", map[string]any{
 		"backendURL": backendURL,
 		"method":     r.Method,
-		"headers":    log.HeaderNames(config.Headers),
+		"headers":    headerNames,
 	})
 
 	// Send the request

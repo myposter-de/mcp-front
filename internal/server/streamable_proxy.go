@@ -36,9 +36,10 @@ func forwardStreamablePostToBackend(ctx context.Context, w http.ResponseWriter, 
 	// Copy relevant headers from original request, excluding hop-by-hop and sensitive headers
 	copyRequestHeaders(req.Header, r.Header)
 
-	// Add configured headers (e.g., auth headers)
-	for k, v := range config.Headers {
-		req.Header.Set(k, v)
+	// Add configured headers (e.g., auth headers); a missing token file fails closed
+	headerNames, ok := applyBackendHeaders(w, req, config)
+	if !ok {
+		return
 	}
 
 	req.Header.Set("Accept", "application/json, text/event-stream")
@@ -46,7 +47,7 @@ func forwardStreamablePostToBackend(ctx context.Context, w http.ResponseWriter, 
 	log.LogDebugWithFields("streamable_proxy", "Forwarding POST to backend", map[string]any{
 		"backendURL": config.URL,
 		"method":     r.Method,
-		"headers":    log.HeaderNames(config.Headers),
+		"headers":    headerNames,
 	})
 
 	client := &http.Client{
